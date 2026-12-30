@@ -25,20 +25,23 @@ for _, p in ipairs({playerGui, parent}) do
 end
 
 ------------------------------------------------------------
--- ANTI-AFK (sempre ativo)
+-- ANTI-AFK (sempre ativo, reforçado com pulso de segurança independente)
 ------------------------------------------------------------
 if not _G.__BSC_AntiAFK_Installed then
 	_G.__BSC_AntiAFK_Installed = true
 
 	local VirtualUser = game:GetService("VirtualUser")
-	local PULSE_INTERVAL = 60
+	local PULSE_INTERVAL = 25 -- antes 60: pulsa com mais frequência enquanto parado
+	local SAFETY_INTERVAL = 90 -- pulso extra, independente do personagem, por segurança
 
-	player.Idled:Connect(function()
+	local function ping()
 		pcall(function()
 			VirtualUser:CaptureController()
 			VirtualUser:ClickButton2(Vector2.new())
 		end)
-	end)
+	end
+
+	player.Idled:Connect(ping)
 
 	local acc, lastPos = 0, nil
 	RS.Heartbeat:Connect(function(dt)
@@ -56,9 +59,19 @@ if not _G.__BSC_AntiAFK_Installed then
 				if hum and hum.Health > 0 and not hum.PlatformStand and not hum.Sit then
 					hum.Jump = true
 				end
+				ping()
 			end
 		end
 		lastPos = pos
+	end)
+
+	-- Pulso de segurança: roda sozinho, mesmo sem personagem (morto, carregando, etc.),
+	-- para nunca deixar passar muito tempo sem nenhuma atividade simulada.
+	task.spawn(function()
+		while true do
+			task.wait(SAFETY_INTERVAL)
+			ping()
+		end
 	end)
 end
 
